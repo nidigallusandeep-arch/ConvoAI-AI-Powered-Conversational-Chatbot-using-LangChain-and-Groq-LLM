@@ -18,33 +18,51 @@ from langchain_core.messages import (
 )
 
 # --------------------------------
-# 1. Load Environment Variables
-# --------------------------------
-
-BASE_DIR = Path(__file__).resolve().parent
-
-load_dotenv(BASE_DIR / ".env", override=True)
-
-API_KEY = os.getenv("GROQ_API_KEY")
-
-# --------------------------------
-# 2. Streamlit Configuration
+# 1. Streamlit Configuration
 # --------------------------------
 
 st.set_page_config(
-    page_title="Conversation AI",
+    page_title="ConvoAI - AI Chatbot",
     page_icon="🤖",
     layout="centered"
 )
 
-st.title("🤖 Conversation AI Chatbot")
+# --------------------------------
+# 2. Load Environment Variables
+# --------------------------------
 
-st.write("Ask anything! I am your AI tutor.")
+BASE_DIR = Path(__file__).resolve().parent
+
+# Load local .env file
+load_dotenv(BASE_DIR / ".env", override=True)
+
+# Get API key from environment
+API_KEY = os.getenv("GROQ_API_KEY")
+
+# If not found, get from Streamlit Secrets
+if not API_KEY:
+    try:
+        API_KEY = st.secrets.get("GROQ_API_KEY")
+    except Exception:
+        API_KEY = None
+
+# --------------------------------
+# 3. Application UI
+# --------------------------------
+
+st.title("🤖 ConvoAI")
+
+st.subheader("AI-Powered Conversational Chatbot")
+
+st.write(
+    "Ask anything! I am your AI assistant. "
+    "Let's start a conversation."
+)
 
 st.divider()
 
 # --------------------------------
-# 3. Check API Key
+# 4. Check API Key
 # --------------------------------
 
 if not API_KEY:
@@ -55,7 +73,7 @@ if not API_KEY:
     st.stop()
 
 # --------------------------------
-# 4. Initialize Groq Model
+# 5. Initialize Groq Model
 # --------------------------------
 
 @st.cache_resource
@@ -68,22 +86,25 @@ def load_model(api_key):
     )
 
 try:
+
     model = load_model(API_KEY)
 
 except Exception as e:
+
     st.error(f"Model initialization error: {e}")
     st.stop()
 
 # --------------------------------
-# 5. Create Chat Prompt Template
+# 6. Create Chat Prompt Template
 # --------------------------------
 
 chat_prompt = ChatPromptTemplate.from_messages([
 
     (
         "system",
-        "You are a helpful AI tutor. "
-        "Explain concepts clearly with simple examples."
+        "You are a helpful AI tutor and assistant. "
+        "Explain concepts clearly using simple English "
+        "and practical examples."
     ),
 
     MessagesPlaceholder(
@@ -95,13 +116,13 @@ chat_prompt = ChatPromptTemplate.from_messages([
 ])
 
 # --------------------------------
-# 6. Create Chain
+# 7. Create LangChain
 # --------------------------------
 
 chain = chat_prompt | model
 
 # --------------------------------
-# 7. Initialize Session State
+# 8. Initialize Session State
 # --------------------------------
 
 if "chat_history" not in st.session_state:
@@ -109,17 +130,27 @@ if "chat_history" not in st.session_state:
     st.session_state.chat_history = []
 
 # --------------------------------
-# 8. Clear Chat Button
+# 9. Sidebar
 # --------------------------------
 
-if st.button("🗑️ Clear Chat"):
+with st.sidebar:
 
-    st.session_state.chat_history = []
+    st.title("⚙️ Settings")
 
-    st.rerun()
+    st.write("ConvoAI Chatbot")
+
+    if st.button("🗑️ Clear Chat", use_container_width=True):
+
+        st.session_state.chat_history = []
+
+        st.rerun()
+
+    st.divider()
+
+    st.caption("Powered by LangChain and Groq LLM")
 
 # --------------------------------
-# 9. Display Previous Messages
+# 10. Display Chat History
 # --------------------------------
 
 for message in st.session_state.chat_history:
@@ -127,15 +158,17 @@ for message in st.session_state.chat_history:
     if isinstance(message, HumanMessage):
 
         with st.chat_message("user"):
+
             st.write(message.content)
 
     elif isinstance(message, AIMessage):
 
         with st.chat_message("assistant"):
+
             st.write(message.content)
 
 # --------------------------------
-# 10. User Input
+# 11. User Input
 # --------------------------------
 
 user_input = st.chat_input(
@@ -144,12 +177,15 @@ user_input = st.chat_input(
 
 if user_input:
 
+    # Display user message
     with st.chat_message("user"):
+
         st.write(user_input)
 
+    # Generate AI response
     with st.chat_message("assistant"):
 
-        with st.spinner("AI is thinking..."):
+        with st.spinner("ConvoAI is thinking..."):
 
             try:
 
@@ -165,16 +201,18 @@ if user_input:
 
                 st.write(answer)
 
-                # Store User Message
+                # Store user message
                 st.session_state.chat_history.append(
                     HumanMessage(content=user_input)
                 )
 
-                # Store AI Response
+                # Store AI response
                 st.session_state.chat_history.append(
                     AIMessage(content=answer)
                 )
 
             except Exception as e:
 
-                st.error(f"Error generating response: {e}")
+                st.error(
+                    f"Error generating response: {e}"
+                )
